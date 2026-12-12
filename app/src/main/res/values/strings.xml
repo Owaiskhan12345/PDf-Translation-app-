@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">Smart English Reader</string>
+    <string name="app_tagline">Read English. Understand Every Word. Learn Without Limits.</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_library">Books</string>
+    <string name="nav_vocabulary">Vocabulary</string>
+    <string name="nav_practice">Practice</string>
+    <string name="nav_profile">Profile</string>
+    <string name="action_sign_in_google">Sign in with Google</string>
+    <string name="action_sign_out">Sign out</string>
+    <string name="action_save_word">Save to Vocabulary</string>
+    <string name="action_saved_word">Saved in Vocabulary</string>
+    <string name="action_listen">Listen</string>
+    <string name="error_offline_dictionary">You appear to be offline. Connect to the internet to translate new words, or review previously cached words.</string>
+</resources>

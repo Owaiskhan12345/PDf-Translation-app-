@@ -1,0 +1,6 @@
+{
+  "name": "Smart English Reader",
+  "description": "AI-powered English reading and vocabulary learning app with instant Urdu and Pashto translations, context-aware smart dictionary, pronunciation audio, PDF/EPUB/TXT reader, and interactive practice quizzes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

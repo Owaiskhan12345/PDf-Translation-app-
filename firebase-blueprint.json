@@ -1,0 +1,163 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile, language preferences, and learning statistics",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated Firebase UID" },
+        "displayName": { "type": "string", "description": "User display name" },
+        "email": { "type": "string", "description": "User email address" },
+        "preferredLanguage": { "type": "string", "enum": ["BOTH", "URDU", "PASHTO"] },
+        "dailyWordGoal": { "type": "integer", "description": "Target words per day (1..100)" },
+        "wordsLearnedToday": { "type": "integer", "description": "Words learned today" },
+        "totalWordsRead": { "type": "integer", "description": "Total words read" },
+        "totalTranslationsCount": { "type": "integer", "description": "Total tap-to-translate lookups" },
+        "streakDays": { "type": "integer", "description": "Consecutive learning days" },
+        "lastActiveDate": { "type": "string", "description": "ISO date string YYYY-MM-DD" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "displayName", "preferredLanguage", "dailyWordGoal", "wordsLearnedToday", "totalWordsRead", "totalTranslationsCount", "streakDays", "createdAt", "updatedAt"]
+    },
+    "SavedWord": {
+      "title": "SavedWord",
+      "description": "Personal saved vocabulary entry with Urdu and Pashto translations",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "word": { "type": "string" },
+        "normalizedWord": { "type": "string" },
+        "partOfSpeech": { "type": "string" },
+        "phonetic": { "type": "string" },
+        "englishDefinition": { "type": "string" },
+        "urduMeaning": { "type": "string" },
+        "pashtoMeaning": { "type": "string" },
+        "contextSentence": { "type": "string" },
+        "contextualExplanation": { "type": "string" },
+        "exampleSentence": { "type": "string" },
+        "exampleUrdu": { "type": "string" },
+        "examplePashto": { "type": "string" },
+        "synonyms": { "type": "array", "description": "Up to 10 synonyms" },
+        "antonyms": { "type": "array", "description": "Up to 10 antonyms" },
+        "listName": { "type": "string" },
+        "masteryLevel": { "type": "integer" },
+        "reviewCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "word", "normalizedWord", "englishDefinition", "urduMeaning", "pashtoMeaning", "listName", "masteryLevel", "reviewCount", "createdAt", "updatedAt"]
+    },
+    "VocabList": {
+      "title": "VocabList",
+      "description": "Personal vocabulary list folder",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "colorKey": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "colorKey", "createdAt", "updatedAt"]
+    },
+    "ReadingProgress": {
+      "title": "ReadingProgress",
+      "description": "Synced reading progress per book across devices",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "bookId": { "type": "string" },
+        "bookTitle": { "type": "string" },
+        "bookAuthor": { "type": "string" },
+        "sourceType": { "type": "string", "enum": ["BUILTIN", "PDF", "EPUB", "TXT", "PASTE", "ARTICLE"] },
+        "currentPage": { "type": "integer" },
+        "totalPages": { "type": "integer" },
+        "progressPercent": { "type": "number" },
+        "lastReadDate": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "bookId", "bookTitle", "sourceType", "currentPage", "totalPages", "progressPercent", "createdAt", "updatedAt"]
+    },
+    "BookmarkItem": {
+      "title": "BookmarkItem",
+      "description": "Book page bookmark synced across devices",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "bookId": { "type": "string" },
+        "bookTitle": { "type": "string" },
+        "pageIndex": { "type": "integer" },
+        "note": { "type": "string" },
+        "excerpt": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "bookId", "bookTitle", "pageIndex", "createdAt", "updatedAt"]
+    },
+    "HighlightItem": {
+      "title": "HighlightItem",
+      "description": "Highlighted word or sentence inside a book",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "bookId": { "type": "string" },
+        "pageIndex": { "type": "integer" },
+        "selectedText": { "type": "string" },
+        "colorHex": { "type": "string" },
+        "note": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "bookId", "pageIndex", "selectedText", "colorHex", "createdAt", "updatedAt"]
+    },
+    "RecentLookup": {
+      "title": "RecentLookup",
+      "description": "Recently translated word lookup history",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "word": { "type": "string" },
+        "urduMeaning": { "type": "string" },
+        "pashtoMeaning": { "type": "string" },
+        "partOfSpeech": { "type": "string" },
+        "bookTitle": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "word", "urduMeaning", "pashtoMeaning", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profile and learning stats"
+    },
+    "/users/{userId}/vocabulary/{wordId}": {
+      "schema": { "$ref": "#/entities/SavedWord" },
+      "description": "User saved vocabulary words"
+    },
+    "/users/{userId}/vocabLists/{listId}": {
+      "schema": { "$ref": "#/entities/VocabList" },
+      "description": "User personal vocabulary lists"
+    },
+    "/users/{userId}/readingProgress/{bookId}": {
+      "schema": { "$ref": "#/entities/ReadingProgress" },
+      "description": "User synced reading progress"
+    },
+    "/users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/BookmarkItem" },
+      "description": "User book page bookmarks"
+    },
+    "/users/{userId}/highlights/{highlightId}": {
+      "schema": { "$ref": "#/entities/HighlightItem" },
+      "description": "User highlighted words and sentences"
+    },
+    "/users/{userId}/recentLookups/{lookupId}": {
+      "schema": { "$ref": "#/entities/RecentLookup" },
+      "description": "User recently translated words"
+    }
+  }
+}

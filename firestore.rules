@@ -1,0 +1,328 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isStringList(val, maxItems) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || val[0] is string);
+    }
+
+    // --- Entity Validation Helpers ---
+    function isValidUserProfile(data) {
+      return isBoundedString(data.userId, 1, 128) &&
+             isBoundedString(data.displayName, 1, 100) &&
+             (!('email' in data) || isBoundedString(data.email, 0, 160)) &&
+             data.preferredLanguage in ['BOTH', 'URDU', 'PASHTO'] &&
+             data.dailyWordGoal is int && data.dailyWordGoal >= 1 && data.dailyWordGoal <= 100 &&
+             data.wordsLearnedToday is int && data.wordsLearnedToday >= 0 && data.wordsLearnedToday <= 10000 &&
+             data.totalWordsRead is int && data.totalWordsRead >= 0 &&
+             data.totalTranslationsCount is int && data.totalTranslationsCount >= 0 &&
+             data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 36500 &&
+             (!('lastActiveDate' in data) || isBoundedString(data.lastActiveDate, 0, 20));
+    }
+
+    function isValidSavedWord(data) {
+      return isBoundedString(data.userId, 1, 128) &&
+             isBoundedString(data.word, 1, 80) &&
+             isBoundedString(data.normalizedWord, 1, 80) &&
+             (!('partOfSpeech' in data) || isBoundedString(data.partOfSpeech, 0, 40)) &&
+             (!('phonetic' in data) || isBoundedString(data.phonetic, 0, 120)) &&
+             isBoundedString(data.englishDefinition, 1, 800) &&
+             isBoundedString(data.urduMeaning, 0, 800) &&
+             isBoundedString(data.pashtoMeaning, 0, 800) &&
+             (!('contextSentence' in data) || isBoundedString(data.contextSentence, 0, 600)) &&
+             (!('contextualExplanation' in data) || isBoundedString(data.contextualExplanation, 0, 800)) &&
+             (!('exampleSentence' in data) || isBoundedString(data.exampleSentence, 0, 500)) &&
+             (!('exampleUrdu' in data) || isBoundedString(data.exampleUrdu, 0, 500)) &&
+             (!('examplePashto' in data) || isBoundedString(data.examplePashto, 0, 500)) &&
+             (!('synonyms' in data) || isStringList(data.synonyms, 10)) &&
+             (!('antonyms' in data) || isStringList(data.antonyms, 10)) &&
+             isBoundedString(data.listName, 1, 60) &&
+             data.masteryLevel is int && data.masteryLevel >= 0 && data.masteryLevel <= 5 &&
+             data.reviewCount is int && data.reviewCount >= 0 && data.reviewCount <= 100000;
+    }
+
+    function isValidVocabList(data) {
+      return isBoundedString(data.userId, 1, 128) &&
+             isBoundedString(data.name, 1, 60) &&
+             (!('description' in data) || isBoundedString(data.description, 0, 200)) &&
+             isBoundedString(data.colorKey, 1, 30);
+    }
+
+    function isValidReadingProgress(data) {
+      return isBoundedString(data.userId, 1, 128) &&
+             isBoundedString(data.bookId, 1, 128) &&
+             isBoundedString(data.bookTitle, 1, 160) &&
+             (!('bookAuthor' in data) || isBoundedString(data.bookAuthor, 0, 100)) &&
+             data.sourceType in ['BUILTIN', 'PDF', 'EPUB', 'TXT', 'PASTE', 'ARTICLE'] &&
+             data.currentPage is int && data.currentPage >= 0 && data.currentPage <= 100000 &&
+             data.totalPages is int && data.totalPages >= 1 && data.totalPages <= 100000 &&
+             (data.progressPercent is number) && data.progressPercent >= 0.0 && data.progressPercent <= 100.0 &&
+             (!('lastReadDate' in data) || isBoundedString(data.lastReadDate, 0, 30));
+    }
+
+    function isValidBookmark(data) {
+      return isBoundedString(data.userId, 1, 128) &&
+             isBoundedString(data.bookId, 1, 128) &&
+             isBoundedString(data.bookTitle, 1, 160) &&
+             data.pageIndex is int && data.pageIndex >= 0 && data.pageIndex <= 100000 &&
+             (!('note' in data) || isBoundedString(data.note, 0, 300)) &&
+             (!('excerpt' in data) || isBoundedString(data.excerpt, 0, 300));
+    }
+
+    function isValidHighlight(data) {
+      return isBoundedString(data.userId, 1, 128) &&
+             isBoundedString(data.bookId, 1, 128) &&
+             data.pageIndex is int && data.pageIndex >= 0 && data.pageIndex <= 100000 &&
+             isBoundedString(data.selectedText, 1, 500) &&
+             isBoundedString(data.colorHex, 1, 20) &&
+             (!('note' in data) || isBoundedString(data.note, 0, 300));
+    }
+
+    function isValidRecentLookup(data) {
+      return isBoundedString(data.userId, 1, 128) &&
+             isBoundedString(data.word, 1, 80) &&
+             isBoundedString(data.urduMeaning, 0, 300) &&
+             isBoundedString(data.pashtoMeaning, 0, 300) &&
+             (!('partOfSpeech' in data) || isBoundedString(data.partOfSpeech, 0, 40)) &&
+             (!('bookTitle' in data) || isBoundedString(data.bookTitle, 0, 160));
+    }
+
+    // --- Collection Match Rules ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == userId &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'preferredLanguage', 'dailyWordGoal',
+                         'wordsLearnedToday', 'totalWordsRead', 'totalTranslationsCount',
+                         'streakDays', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'preferredLanguage', 'dailyWordGoal',
+                         'wordsLearnedToday', 'totalWordsRead', 'totalTranslationsCount',
+                         'streakDays', 'lastActiveDate', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'email', 'preferredLanguage', 'dailyWordGoal',
+                         'wordsLearnedToday', 'totalWordsRead', 'totalTranslationsCount',
+                         'streakDays', 'lastActiveDate', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /vocabulary/{wordId} {
+        allow get: if isOwner(userId) && isValidId(wordId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(wordId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll([
+                           'userId', 'word', 'normalizedWord', 'englishDefinition',
+                           'urduMeaning', 'pashtoMeaning', 'listName',
+                           'masteryLevel', 'reviewCount', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'word', 'normalizedWord', 'partOfSpeech', 'phonetic',
+                           'englishDefinition', 'urduMeaning', 'pashtoMeaning',
+                           'contextSentence', 'contextualExplanation', 'exampleSentence',
+                           'exampleUrdu', 'examplePashto', 'synonyms', 'antonyms',
+                           'listName', 'masteryLevel', 'reviewCount', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidSavedWord(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(wordId) &&
+                         isValidSavedWord(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'listName', 'masteryLevel', 'reviewCount', 'urduMeaning',
+                           'pashtoMeaning', 'contextualExplanation', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(wordId);
+      }
+
+      match /vocabLists/{listId} {
+        allow get: if isOwner(userId) && isValidId(listId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(listId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'name', 'colorKey', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'description', 'colorKey', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidVocabList(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(listId) &&
+                         isValidVocabList(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'colorKey', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(listId);
+      }
+
+      match /readingProgress/{bookId} {
+        allow get: if isOwner(userId) && isValidId(bookId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(bookId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll([
+                           'userId', 'bookId', 'bookTitle', 'sourceType',
+                           'currentPage', 'totalPages', 'progressPercent', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'bookId', 'bookTitle', 'bookAuthor', 'sourceType',
+                           'currentPage', 'totalPages', 'progressPercent', 'lastReadDate',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidReadingProgress(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(bookId) &&
+                         isValidReadingProgress(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().bookId == existing().bookId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'bookTitle', 'bookAuthor', 'currentPage', 'totalPages',
+                           'progressPercent', 'lastReadDate', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(bookId);
+      }
+
+      match /bookmarks/{bookmarkId} {
+        allow get: if isOwner(userId) && isValidId(bookmarkId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(bookmarkId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'bookId', 'bookTitle', 'pageIndex', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'bookId', 'bookTitle', 'pageIndex', 'note', 'excerpt', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidBookmark(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(bookmarkId) &&
+                         isValidBookmark(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['note', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(bookmarkId);
+      }
+
+      match /highlights/{highlightId} {
+        allow get: if isOwner(userId) && isValidId(highlightId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(highlightId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'bookId', 'pageIndex', 'selectedText', 'colorHex', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'bookId', 'pageIndex', 'selectedText', 'colorHex', 'note', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidHighlight(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(highlightId) &&
+                         isValidHighlight(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['colorHex', 'note', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(highlightId);
+      }
+
+      match /recentLookups/{lookupId} {
+        allow get: if isOwner(userId) && isValidId(lookupId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(lookupId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'word', 'urduMeaning', 'pashtoMeaning', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'word', 'urduMeaning', 'pashtoMeaning', 'partOfSpeech', 'bookTitle', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidRecentLookup(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(lookupId) &&
+                         isValidRecentLookup(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['urduMeaning', 'pashtoMeaning', 'partOfSpeech', 'bookTitle', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(lookupId);
+      }
+    }
+  }
+}
